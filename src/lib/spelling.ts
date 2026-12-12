@@ -309,14 +309,70 @@ function repairRareWord(lower: string): string | null {
 }
 
 /**
+ * The dictionary holds contractions without their apostrophe, so a correction
+ * has to put it back: "dowsnt" becomes "doesnt", which is still wrong to look
+ * at. English has one of these, so they are listed rather than derived.
+ */
+const APOSTROPHE: Record<string, string> = {
+  aint: "ain't",
+  arent: "aren't",
+  cant: "can't",
+  couldnt: "couldn't",
+  didnt: "didn't",
+  doesnt: "doesn't",
+  dont: "don't",
+  hadnt: "hadn't",
+  hasnt: "hasn't",
+  havent: "haven't",
+  isnt: "isn't",
+  mightnt: "mightn't",
+  mustnt: "mustn't",
+  neednt: "needn't",
+  shant: "shan't",
+  shouldnt: "shouldn't",
+  wasnt: "wasn't",
+  werent: "weren't",
+  wont: "won't",
+  wouldnt: "wouldn't",
+};
+
+/**
  * The correction to apply on its own, or null when the evidence is thin. A
  * confident fix is either one edit away with a clear winner, or the only
  * dictionary word within two edits of a long word.
  */
 export function autoFix(word: string): string | null {
-  const lower = word.toLowerCase();
+  const fixed = fixWord(word.toLowerCase());
+  return fixed ? APOSTROPHE[fixed] ?? fixed : null;
+}
+
+/** A contraction typed without its apostrophe, near enough to recognise. */
+function fixContraction(lower: string): string | null {
+  let best: string | null = null;
+  let rivals = 0;
+  for (const key of Object.keys(APOSTROPHE)) {
+    if (Math.abs(key.length - lower.length) > 1) continue;
+    if (distance(lower, key, 1) > 1) continue;
+    if (best === null || key.length > best.length) {
+      best = key;
+      rivals = 1;
+    } else {
+      rivals += 1;
+    }
+  }
+  return best && rivals === 1 ? APOSTROPHE[best] : null;
+}
+
+function fixWord(lower: string): string | null {
   if (lower.length < 4 || !/^[a-z]+$/.test(lower)) return null;
+  // "doesnt" and "wont" are in the dictionary as they are; they still want
+  // their apostrophe.
+  if (APOSTROPHE[lower]) return APOSTROPHE[lower];
   if (isKnownWord(lower)) return repairRareWord(lower);
+  // A half-remembered contraction, before the general dictionary scan takes
+  // "havent" to "haven".
+  const contraction = fixContraction(lower);
+  if (contraction) return contraction;
 
   const near = nearestWords(lower, 2, 8);
   const best = near[0];

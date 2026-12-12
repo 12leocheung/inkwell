@@ -644,8 +644,11 @@ interface Edit {
  * Correct the word just finished, plus the one before it when the new word
  * gives it context ("its" needs the next word before it can become "it's").
  * Returns true when the text node changed.
+ *
+ * `complete` checks the word the caret sits at the end of, for the Enter key:
+ * a line ending is a word ending even though no space follows it.
  */
-export function autocorrect(root: HTMLElement, names: ProperNouns): boolean {
+export function autocorrect(root: HTMLElement, names: ProperNouns, complete = false): boolean {
   const selection = window.getSelection();
   if (!selection || !selection.isCollapsed || selection.rangeCount === 0) return false;
 
@@ -662,13 +665,18 @@ export function autocorrect(root: HTMLElement, names: ProperNouns): boolean {
   const offset = selection.anchorOffset;
   if (!original || offset === 0) return false;
   const boundary = original[offset - 1] ?? '';
-  if (!BOUNDARY.test(boundary)) return false;
+  const ended = BOUNDARY.test(boundary);
+  if (!ended) {
+    if (!complete) return false;
+    // Still typing: the word carries on past the caret.
+    if (/[A-Za-z'’]/.test(original[offset] ?? '')) return false;
+  }
 
-  const first = wordBefore(original, offset - 1);
+  const first = wordBefore(original, ended ? offset - 1 : offset);
   if (!first) return false;
 
   const edits: Edit[] = [];
-  const firstFix = correctWord(first.word, null, TERMINAL.test(boundary), names);
+  const firstFix = correctWord(first.word, null, ended && TERMINAL.test(boundary), names);
   if (firstFix)
     edits.push({ start: first.start, end: first.start + first.word.length, text: firstFix });
 

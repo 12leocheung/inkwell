@@ -355,6 +355,11 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
 
     const selection = window.getSelection();
     const anchor = selection?.anchorNode ?? null;
+    const typedBlock = anchor ? blockOf(anchor, el) : null;
+    // A line ends a word without a space, so fix the word at the caret now.
+    if (!codeModeRef.current && !(typedBlock && looksLikeCode(typedBlock))) {
+      autocorrect(el, namesRef.current, true);
+    }
     const insideListItem = anchor ? (anchor.parentElement ?? el).closest('li') : null;
 
     if (insideListItem) {
