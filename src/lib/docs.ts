@@ -2,6 +2,9 @@ import type { Doc } from './types';
 
 const STORAGE_KEY = 'inkwell.docs.v1';
 
+/** Older documents used the previous accent colour for quote borders. */
+const LEGACY_ACCENT = /rgba\(106,\s*90,\s*249,\s*0?\.4\)/g;
+
 const SUBTITLE_STYLE =
   'font-size:20.1px;font-weight:550;text-decoration:underline;text-underline-offset:5px;line-height:1.4;margin-top:0.55em;margin-bottom:0.2em;';
 
@@ -11,7 +14,7 @@ const WELCOME_HTML = `<p style="font-size:30.1px;font-weight:650;line-height:1.2
 <p>There are no rules to set up and no dialogs to fill in. The two underlined headings above and below this paragraph are the entire training set; by the time you finish reading, Inkwell has already learned them.</p>
 <p style="${SUBTITLE_STYLE}">Type the next one and watch</p>
 <p>Press Enter after this paragraph and write a short line with no full stop. The underline and the size arrive on their own, while you type. A small dot in the margin marks anything the engine formatted, and the toast at the bottom of the screen can undo it in one click.</p>
-<blockquote style="font-style:italic;border-left:2px solid rgba(106,90,249,0.4);padding-left:16px;">The page should remember your habits better than you do.</blockquote>
+<blockquote style="font-style:italic;">The page should remember your habits better than you do.</blockquote>
 <p>Everything else is the editor you already expect: bold and italics, colours and highlights, lists, tables, links, alignment, find and replace, word count, print, and export. Documents save in this browser as you type.</p>
 <ol><li>Write a paragraph or two in your own voice.</li><li>Underline a short heading you have just written.</li><li>Write another one and press Enter.</li></ol>`;
 
@@ -21,7 +24,7 @@ const NOTES_HTML = `<p style="font-size:30.1px;font-weight:650;line-height:1.2;m
 <p>So the rule for this page was simple: the software may only add what you have already shown it you want. It watches for a shape — a title, a short line, a quote — and then it stays out of the way.</p>
 <p style="${SUBTITLE_STYLE}">What it learns from</p>
 <p>Only formatting you applied yourself. A line you underlined, a block you set larger, a paragraph you centred. Nothing is inferred from the meaning of the text, and nothing leaves the browser.</p>
-<blockquote style="font-style:italic;border-left:2px solid rgba(106,90,249,0.4);padding-left:16px;">A habit is only useful when the tool has the manners not to mention it.</blockquote>
+<blockquote style="font-style:italic;">A habit is only useful when the tool has the manners not to mention it.</blockquote>
 <p style="${SUBTITLE_STYLE}">Patterns worth teaching it</p>
 <ul><li>Underline short headings twice and it will underline the third.</li><li>Make the first line of a document bold and large, and new documents open with a title that matches.</li><li>Tab accepts a completion; every other key is left alone.</li></ul>
 <table><thead><tr><th>Signal</th><th>What is learned</th></tr></thead><tbody><tr><td>Underline</td><td>Depth for short lines</td></tr><tr><td>Size and weight</td><td>Hierarchy between title and heading</td></tr><tr><td>Alignment</td><td>Where a block sits on the page</td></tr></tbody></table>`;
@@ -49,7 +52,7 @@ export function loadDocs(): Doc[] {
       .map((item) => ({
         id: String(item.id),
         title: String(item.title || 'Untitled document'),
-        html: String(item.html),
+        html: String(item.html).replace(LEGACY_ACCENT, 'var(--line-strong)'),
         updatedAt: Number(item.updatedAt) || Date.now(),
       }));
     return docs.length > 0 ? docs : seedDocs();

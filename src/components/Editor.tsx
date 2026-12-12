@@ -1,5 +1,4 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import type { EditorState, Profile } from '../lib/types';
 import { analyzeDocument } from '../lib/autoformat';
 import { buildVocabulary, suggestWord, type Vocabulary } from '../lib/completion';
@@ -631,7 +630,6 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
               }}
             >
               {ghost.text}
-              <span className="ghost-key">Tab</span>
             </div>
           </div>
         )}
@@ -639,9 +637,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         {toast && (
           <div className="toast-stack">
             <div className="toast">
-              <Sparkles size={13} color="var(--accent)" />
               <span>
-                <strong>{toast.label}</strong> matched · {toast.detail}
+                <strong>{toast.label}</strong> · {toast.detail}
               </span>
               <button type="button" className="toast-undo" onClick={undoAuto}>
                 Undo

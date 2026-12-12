@@ -14,22 +14,22 @@ export const PRESET_LABELS: Record<BlockPreset, string> = {
 export const FONT_SIZES = [12, 14, 16, 17.5, 20, 24, 28, 32, 40, 48, 64];
 
 export const FONT_FAMILIES: { label: string; value: string }[] = [
-  { label: 'Serif', value: "'Newsreader', 'Iowan Old Style', Palatino, Georgia, serif" },
-  { label: 'Sans', value: "'Inter', ui-sans-serif, system-ui, sans-serif" },
+  {
+    label: 'Serif',
+    value: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif",
+  },
+  { label: 'Sans', value: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" },
   { label: 'Mono', value: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace" },
-  { label: 'Georgia', value: 'Georgia, serif' },
+  { label: 'Georgia', value: "Georgia, 'Times New Roman', serif" },
   { label: 'Times', value: "'Times New Roman', Times, serif" },
   { label: 'Courier', value: "'Courier New', Courier, monospace" },
 ];
 
 export const TEXT_COLORS = [
-  '#1c1b18', '#5c574e', '#8a8478', '#a8a29a', '#ffffff', '#d64545',
-  '#e07b39', '#c9a227', '#2f8f5b', '#2d7ff9', '#6a5af9', '#a855f7',
+  '#111111', '#333333', '#555555', '#777777', '#999999', '#bbbbbb', '#dddddd', '#ffffff',
 ];
 
-export const HIGHLIGHT_COLORS = [
-  'transparent', '#fff3bf', '#ffe3e3', '#d3f9d8', '#d0ebff', '#e5dbff',
-];
+export const HIGHLIGHT_COLORS = ['transparent', '#efefef', '#e2e2e2', '#d4d4d4', '#c4c4c4', '#b4b4b4'];
 
 export function initEditorCommands() {
   try {

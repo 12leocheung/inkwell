@@ -14,7 +14,6 @@ import {
   List,
   ListOrdered,
   Minus,
-  Plus,
   Redo2,
   RemoveFormatting,
   Strikethrough,
@@ -39,7 +38,6 @@ interface ToolbarProps {
   onPreset: (preset: BlockPreset) => void;
   onFontSize: (px: number) => void;
   onFontFamily: (family: string) => void;
-  onStepSize: (direction: 1 | -1) => void;
   onColor: (color: string) => void;
   onHighlight: (color: string) => void;
   onLineHeight: (value: string) => void;
@@ -82,7 +80,7 @@ export function Toolbar(props: ToolbarProps) {
   const [palette, setPalette] = useState<'color' | 'highlight' | null>(null);
   const [family, setFamily] = useState('0');
   const [textColor, setTextColor] = useState('#1c1b18');
-  const [highlight, setHighlight] = useState('#fff3bf');
+  const [highlight, setHighlight] = useState('#efefef');
 
   const sizeValue = FONT_SIZES.find((size) => Math.abs(size - state.fontSize) < 0.8);
   const displaySize = Math.round(state.fontSize * 10) / 10;
@@ -146,12 +144,6 @@ export function Toolbar(props: ToolbarProps) {
           ))}
         </select>
 
-        <TB label="Decrease font size" onClick={() => props.onStepSize(-1)}>
-          <Minus size={14} />
-        </TB>
-        <TB label="Increase font size" onClick={() => props.onStepSize(1)}>
-          <Plus size={14} />
-        </TB>
       </div>
 
       <div className="tb-sep" />

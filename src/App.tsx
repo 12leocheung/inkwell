@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, FileDown, FileText, Keyboard, Printer, Search, Sparkles } from 'lucide-react';
+import { Download, FileDown, FileText, Keyboard, Printer, Search } from 'lucide-react';
 import type { Doc, EditorState, Profile, Theme } from './lib/types';
 import { blankDoc, loadDocs, saveDocs, uid } from './lib/docs';
 import { loadProfile, resetProfile, saveProfile, setEnabled } from './lib/profile';
@@ -7,7 +7,7 @@ import { sanitizeForPaste, type BlockPreset } from './lib/format';
 import { Editor, type EditorHandle } from './components/Editor';
 import { Toolbar } from './components/Toolbar';
 import { Sidebar } from './components/Sidebar';
-import { InsightRail } from './components/InsightRail';
+import { StylePanel } from './components/StylePanel';
 import { FindBar } from './components/FindBar';
 
 const DEFAULT_STATE: EditorState = {
@@ -34,7 +34,7 @@ export default function App() {
   const [docs, setDocs] = useState<Doc[]>(() => loadDocs());
   const [activeId, setActiveId] = useState<string>(() => docs[0]?.id ?? '');
   const [profile, setProfile] = useState<Profile>(() => loadProfile());
-  const [railOpen, setRailOpen] = useState(true);
+  const [styleOpen, setStyleOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findInfo, setFindInfo] = useState({ count: 0, index: -1 });
   const [editorState, setEditorState] = useState<EditorState>(DEFAULT_STATE);
@@ -52,6 +52,7 @@ export default function App() {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const styleRef = useRef<HTMLDivElement>(null);
 
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
@@ -74,6 +75,15 @@ export default function App() {
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [menuOpen]);
+
+  useEffect(() => {
+    if (!styleOpen) return;
+    const close = (event: MouseEvent) => {
+      if (!styleRef.current?.contains(event.target as Node)) setStyleOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [styleOpen]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -284,7 +294,7 @@ export default function App() {
   const readingMinutes = Math.max(1, Math.round(stats.words / 220));
 
   return (
-    <div className={`app${railOpen ? ' rail-open' : ''}`}>
+    <div className="app">
       <Sidebar
         docs={docs}
         activeId={activeId}
@@ -364,15 +374,6 @@ export default function App() {
             >
               <Keyboard size={15} />
             </button>
-            <button
-              type="button"
-              className={`icon-btn${railOpen ? ' on' : ''}`}
-              title="Adaptive formatting"
-              aria-label="Adaptive formatting"
-              onClick={() => setRailOpen((open) => !open)}
-            >
-              <Sparkles size={15} />
-            </button>
           </div>
         </header>
 
@@ -383,7 +384,6 @@ export default function App() {
             onPreset={(preset: BlockPreset) => editorRef.current?.applyPreset(preset)}
             onFontSize={(px) => editorRef.current?.setFontSize(px)}
             onFontFamily={(family) => editorRef.current?.setFontFamily(family)}
-            onStepSize={(direction) => editorRef.current?.stepFontSize(direction)}
             onColor={(color) => editorRef.current?.setColor(color)}
             onHighlight={(color) => editorRef.current?.setHighlight(color)}
             onLineHeight={(value) => editorRef.current?.setLineHeight(value)}
@@ -427,40 +427,52 @@ export default function App() {
         />
 
         <footer className="statusbar">
-          <span>{stats.words} words</span>
-          <span>{stats.chars} characters</span>
-          <span>{readingMinutes} min read</span>
-          <span className="zoom">
-            <button
-              type="button"
-              className="icon-btn tiny"
-              title="Zoom out"
-              onClick={() => setZoom((value) => Math.max(0.75, Math.round((value - 0.1) * 100) / 100))}
-            >
-              −
-            </button>
-            <span>{Math.round(zoom * 100)}%</span>
-            <button
-              type="button"
-              className="icon-btn tiny"
-              title="Zoom in"
-              onClick={() => setZoom((value) => Math.min(1.8, Math.round((value + 0.1) * 100) / 100))}
-            >
-              +
-            </button>
-          </span>
-          <span>{profile.enabled ? 'Adaptive formatting on' : 'Adaptive formatting paused'}</span>
+          <div className="status-left">
+            <span>{stats.words} words</span>
+            <span>{stats.chars} characters</span>
+            <span>{readingMinutes} min read</span>
+          </div>
+          <div className="status-right">
+            <span className="zoom">
+              <button
+                type="button"
+                className="status-btn"
+                title="Zoom out"
+                onClick={() => setZoom((value) => Math.max(0.75, Math.round((value - 0.1) * 100) / 100))}
+              >
+                −
+              </button>
+              <span>{Math.round(zoom * 100)}%</span>
+              <button
+                type="button"
+                className="status-btn"
+                title="Zoom in"
+                onClick={() => setZoom((value) => Math.min(1.8, Math.round((value + 0.1) * 100) / 100))}
+              >
+                +
+              </button>
+            </span>
+            <div className="style-wrap" ref={styleRef}>
+              <button
+                type="button"
+                className="status-btn"
+                aria-expanded={styleOpen}
+                onClick={() => setStyleOpen((open) => !open)}
+              >
+                {profile.enabled ? 'Formatting on' : 'Formatting off'}
+              </button>
+              {styleOpen && (
+                <StylePanel
+                  profile={profile}
+                  onToggle={toggleProfile}
+                  onReset={forgetStyles}
+                  onClose={() => setStyleOpen(false)}
+                />
+              )}
+            </div>
+          </div>
         </footer>
       </div>
-
-      {railOpen && (
-        <InsightRail
-          profile={profile}
-          onToggle={toggleProfile}
-          onReset={forgetStyles}
-          onClose={() => setRailOpen(false)}
-        />
-      )}
 
       <input ref={imageInputRef} type="file" accept="image/*" hidden onChange={onImagePicked} />
       <input
