@@ -132,12 +132,53 @@ export function learnProperNouns(names: ProperNouns, words: string[]): boolean {
   return added;
 }
 
+/**
+ * Places, languages, nationalities, days and months: words that are always
+ * capitalised in prose, so you do not have to have written them before.
+ * Ambiguous words ("may", "march", "august", "polish", "turkey", "nice")
+ * are deliberately left out.
+ */
+const PLACES = new Set(
+  `france spain italy germany japan china india canada australia brazil mexico argentina chile peru
+   colombia venezuela cuba haiti jamaica ireland iceland norway sweden finland denmark netherlands
+   belgium switzerland austria hungary poland czechia slovakia slovenia croatia serbia bosnia
+   montenegro albania greece bulgaria romania moldova ukraine belarus lithuania latvia estonia
+   russia georgia armenia azerbaijan kazakhstan uzbekistan tajikistan turkmenistan mongolia nepal
+   bhutan bangladesh pakistan afghanistan iran iraq syria lebanon jordan israel egypt libya tunisia
+   algeria morocco sudan ethiopia somalia eritrea kuwait bahrain qatar oman yemen saudi
+   nigeria ghana senegal mali niger chad cameroon gabon congo angola zambia zimbabwe botswana
+   namibia mozambique madagascar mauritius rwanda burundi uganda kenya tanzania malawi
+   thailand vietnam laos cambodia myanmar malaysia indonesia philippines singapore brunei
+   korea taiwan fiji samoa tonga vanuatu maldives bhutan
+   paris london berlin madrid rome milan naples venice tokyo osaka kyoto beijing shanghai seoul
+   mumbai delhi bangkok sydney melbourne toronto vancouver chicago boston seattle houston dallas
+   denver atlanta miami dublin edinburgh manchester liverpool bristol oxford cambridge amsterdam
+   brussels vienna zurich geneva munich hamburg frankfurt lisbon barcelona valencia seville prague
+   warsaw budapest athens istanbul cairo nairobi lagos dubai doha moscow kyiv stockholm oslo
+   copenhagen helsinki reykjavik bogota caracas havana santiago lisbon
+   english french spanish german italian portuguese dutch russian swedish norwegian danish
+   finnish greek arabic hebrew hindi bengali urdu chinese japanese korean thai vietnamese
+   indonesian malay swahili latin european african asian american british canadian australian
+   mexican brazilian swiss irish scottish welsh
+   europe africa asia oceania antarctica
+   monday tuesday wednesday thursday friday saturday sunday
+   january february april june july september october november december`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
 function capitalizeWord(word: string, before: string, names: ProperNouns): string | null {
   if (word === 'i') return 'I';
   if (/^i['’](?:m|ve|ll|d)$/i.test(word)) return `I${word.slice(1)}`;
 
   const known = names.get(word.toLowerCase());
   if (known) return known;
+  if (PLACES.has(word)) return word[0].toUpperCase() + word.slice(1);
+  // A sentence never starts with the possessive "its". This runs before the
+  // lowercase guard because the first letter is already capitalised instantly.
+  if (word.toLowerCase() === 'its' && word !== 'ITS' && startsSentence(before)) {
+    return "It's";
+  }
   if (word !== word.toLowerCase()) return null;
   if (startsSentence(before) && !ABBREVIATION.test(before)) {
     return word[0].toUpperCase() + word.slice(1);
@@ -170,6 +211,7 @@ export function autocapitalize(root: HTMLElement, names: ProperNouns): boolean {
 
   const offset = selection.anchorOffset;
   let value = original;
+  let shift = 0;
 
   // The first letter of a sentence, corrected the moment it is typed.
   const typedIndex = offset - 1;
@@ -191,12 +233,14 @@ export function autocapitalize(root: HTMLElement, names: ProperNouns): boolean {
       const corrected = capitalizeWord(word, value.slice(0, start), names);
       if (corrected && corrected !== word) {
         value = value.slice(0, start) + corrected + value.slice(end);
+        // "its" becomes "it's", so the caret has to move with the extra letter.
+        shift += corrected.length - word.length;
       }
     }
   }
 
   if (value === original) return false;
   node.nodeValue = value;
-  selection.collapse(node, Math.min(offset, value.length));
+  selection.collapse(node, Math.max(0, Math.min(offset + shift, value.length)));
   return true;
 }

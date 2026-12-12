@@ -38,6 +38,7 @@ import {
   revealRange,
 } from '../lib/find';
 import { saveProfile } from '../lib/profile';
+import { autocorrect } from '../lib/autocorrect';
 import {
   autocapitalize,
   learnProperNouns,
@@ -320,6 +321,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       if (block && learnProperNouns(namesRef.current, scanProperNounsIn(block))) {
         saveProperNouns(namesRef.current);
       }
+      autocorrect(el, namesRef.current);
       autocapitalize(el, namesRef.current);
     }
 
