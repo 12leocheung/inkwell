@@ -51,34 +51,85 @@ export function saveProperNouns(names: ProperNouns) {
  * the document is concerned. Sentence starts are skipped: capitalising "The"
  * at the start of a line says nothing about it being a name.
  */
-export function scanProperNouns(root: HTMLElement): string[] {
+/** Words that are capitalised in prose without being names. */
+const NOT_NAMES = new Set([
+  'enter',
+  'escape',
+  'tab',
+  'shift',
+  'delete',
+  'backspace',
+  'space',
+  'click',
+  'press',
+  'select',
+  'copy',
+  'paste',
+  'undo',
+  'redo',
+  'find',
+  'save',
+  'zoom',
+  'print',
+  'export',
+  'import',
+  'highlight',
+  'next',
+  'previous',
+  'page',
+  'note',
+  'tip',
+  'warning',
+  'example',
+]);
+
+export function scanProperNounsIn(block: HTMLElement): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
+  if (block.querySelector('code, pre')) return found;
 
-  for (const block of topBlocks(root)) {
-    if (block.querySelector('code, pre')) continue;
-    const text = block.textContent ?? '';
-    if (!text) continue;
+  const text = block.textContent ?? '';
+  if (!text) return found;
 
-    const pattern = /(^|[\s"'“‘([—-])([A-Z][a-z]{1,})/g;
-    let match: RegExpExecArray | null;
-    while ((match = pattern.exec(text))) {
-      const word = match[2];
-      const index = match.index + match[1].length;
-      // Look past the separating whitespace to see what the word follows.
-      const prefix = text.slice(0, index).replace(/[\s"'“‘([—-]+$/g, '');
-      const previous = prefix[prefix.length - 1] ?? '';
-      if (!prefix) continue;
-      if (/[.!?…:—-]/.test(previous)) continue;
-      if (word === 'I') continue;
-      const key = word.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      found.push(word);
-    }
+  const pattern = /(^|[\s"'“‘([—-])([A-Z][a-z]{1,})/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text))) {
+    const word = match[2];
+    const index = match.index + match[1].length;
+    // Ignore a word still being typed: it needs a real boundary after it.
+    const after = text[index + word.length] ?? '';
+    if (!after || /[A-Za-z'’]/.test(after)) continue;
+    // Look past the separating whitespace to see what the word follows.
+    const prefix = text.slice(0, index).replace(/[\s"'“‘([—-]+$/g, '');
+    const previous = prefix[prefix.length - 1] ?? '';
+    if (!prefix) continue;
+    if (/[.!?…:—-]/.test(previous)) continue;
+    if (word === 'I') continue;
+    if (NOT_NAMES.has(word.toLowerCase())) continue;
+    const key = word.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    found.push(word);
   }
 
   return found;
+}
+
+export function scanProperNouns(root: HTMLElement): string[] {
+  return topBlocks(root).flatMap((block) => scanProperNounsIn(block));
+}
+
+/** Fold new names into the map. Returns true when anything was added. */
+export function learnProperNouns(names: ProperNouns, words: string[]): boolean {
+  let added = false;
+  for (const word of words) {
+    if (names.size >= MAX_NAMES) break;
+    const key = word.toLowerCase();
+    if (names.has(key)) continue;
+    names.set(key, word);
+    added = true;
+  }
+  return added;
 }
 
 function capitalizeWord(word: string, before: string, names: ProperNouns): string | null {

@@ -21,6 +21,7 @@ import {
   type BlockPreset,
 } from '../lib/format';
 import {
+  blockOf,
   clearAutoFormat,
   countStats,
   getBaseFontSize,
@@ -39,9 +40,11 @@ import {
 import { saveProfile } from '../lib/profile';
 import {
   autocapitalize,
+  learnProperNouns,
   loadProperNouns,
   saveProperNouns,
   scanProperNouns,
+  scanProperNounsIn,
 } from '../lib/casing';
 
 interface Ghost {
@@ -189,17 +192,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
 
     vocabRef.current = buildVocabulary(el.innerText);
 
-    const discovered = scanProperNouns(el);
-    if (discovered.length > 0) {
-      let added = false;
-      for (const name of discovered) {
-        if (namesRef.current.size >= 240) break;
-        const key = name.toLowerCase();
-        if (namesRef.current.has(key)) continue;
-        namesRef.current.set(key, name);
-        added = true;
-      }
-      if (added) saveProperNouns(namesRef.current);
+    if (learnProperNouns(namesRef.current, scanProperNouns(el))) {
+      saveProperNouns(namesRef.current);
     }
 
     refreshGhost();
@@ -318,7 +312,16 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     if (!el) return;
 
     const native = event.nativeEvent as InputEvent;
-    if (!native.isComposing && native.data) autocapitalize(el, namesRef.current);
+    if (!native.isComposing && native.data) {
+      // Learn from the block being typed in first, so a name written a few
+      // words ago already applies without waiting for the analysis pause.
+      const anchor = window.getSelection()?.anchorNode ?? null;
+      const block = anchor ? blockOf(anchor, el) : null;
+      if (block && learnProperNouns(namesRef.current, scanProperNounsIn(block))) {
+        saveProperNouns(namesRef.current);
+      }
+      autocapitalize(el, namesRef.current);
+    }
 
     el.dataset.empty = String(!(el.innerText ?? '').trim());
     scheduleAnalyze(200);
