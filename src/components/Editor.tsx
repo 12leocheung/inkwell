@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { EditorState, Profile } from '../lib/types';
 import { analyzeDocument } from '../lib/autoformat';
-import { buildVocabulary, suggestWord, type Vocabulary } from '../lib/completion';
+import { buildVocabulary, suggestPhrase, suggestWord, type Vocabulary } from '../lib/completion';
 import {
   applyPreset,
   exec as runCommand,
@@ -39,6 +39,7 @@ import {
 } from '../lib/find';
 import { saveProfile } from '../lib/profile';
 import { autocorrect } from '../lib/autocorrect';
+import { looksLikeCode } from '../lib/code';
 import {
   autocapitalize,
   learnProperNouns,
@@ -93,6 +94,7 @@ interface EditorProps {
   initialHtml: string;
   profile: Profile;
   enabled: boolean;
+  codeMode: boolean;
   zoom: number;
   onSave: (html: string) => void;
   onDirty: () => void;
@@ -113,6 +115,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
   profileRef.current = props.profile;
   const enabledRef = useRef(props.enabled);
   enabledRef.current = props.enabled;
+  const codeModeRef = useRef(props.codeMode);
+  codeModeRef.current = props.codeMode;
 
   const freshRef = useRef(new WeakSet<Element>());
   const learnCacheRef = useRef(new WeakMap<Element, string>());
@@ -169,7 +173,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       profileRef.current,
       learnCacheRef.current,
       freshRef.current,
-      enabledRef.current,
+      enabledRef.current && !codeModeRef.current,
     );
 
     if (result.learned) {
@@ -227,32 +231,40 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       return;
     }
 
+    // Code gets no suggestions: English phrases are noise in a source file.
+    const block = blockOf(node, el);
+    if (codeModeRef.current || (block && looksLikeCode(block))) {
+      setGhost(null);
+      return;
+    }
+
     const text = node.nodeValue ?? '';
     const offset = selection.anchorOffset;
-    const before = text.slice(0, offset);
+    // Chrome stores a space at the end of a line as a non-breaking space.
+    const before = text.slice(0, offset).replace(/\u00a0/g, ' ');
     const after = text.slice(offset);
     if (after && /[A-Za-z'’]/.test(after[0])) {
       setGhost(null);
       return;
     }
 
-    const wordMatch = before.match(/([A-Za-z][A-Za-z'’]*)$/);
-    if (!wordMatch) {
-      setGhost(null);
-      return;
-    }
-    const partial = wordMatch[1];
-    if (partial.length < 2) {
-      setGhost(null);
-      return;
+    // A phrase you have already started wins over a single word.
+    let suffix = suggestPhrase(before) ?? '';
+
+    if (!suffix) {
+      const wordMatch = before.match(/([A-Za-z][A-Za-z'’]*)$/);
+      const partial = wordMatch ? wordMatch[1] : '';
+      if (partial.length >= 2) {
+        const previousMatch = before
+          .slice(0, before.length - partial.length)
+          .match(/([A-Za-z][A-Za-z'’]*)[\s]+$/);
+        const previous = previousMatch ? previousMatch[1] : '';
+        const suggestion = suggestWord(partial, previous, vocabRef.current);
+        if (suggestion && suggestion.length > partial.length) suffix = suggestion.slice(partial.length);
+      }
     }
 
-    const previousMatch = before
-      .slice(0, before.length - partial.length)
-      .match(/([A-Za-z][A-Za-z'’]*)[\s]+$/);
-    const previous = previousMatch ? previousMatch[1] : '';
-    const suggestion = suggestWord(partial, previous, vocabRef.current);
-    if (!suggestion || suggestion.length <= partial.length) {
+    if (!suffix) {
       setGhost(null);
       return;
     }
@@ -273,7 +285,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         : fontSize * 1.7;
 
     setGhost({
-      text: suggestion.slice(partial.length),
+      text: suffix,
       left: rect.right,
       top: rect.top - (lineHeight - caretHeight) / 2,
       height: lineHeight,
@@ -318,11 +330,15 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       // words ago already applies without waiting for the analysis pause.
       const anchor = window.getSelection()?.anchorNode ?? null;
       const block = anchor ? blockOf(anchor, el) : null;
-      if (block && learnProperNouns(namesRef.current, scanProperNounsIn(block))) {
-        saveProperNouns(namesRef.current);
+      // Code is left exactly as typed: no capitals, no spelling fixes, no names.
+      const isCode = codeModeRef.current || (block ? looksLikeCode(block) : false);
+      if (!isCode) {
+        if (block && learnProperNouns(namesRef.current, scanProperNounsIn(block))) {
+          saveProperNouns(namesRef.current);
+        }
+        autocorrect(el, namesRef.current);
+        autocapitalize(el, namesRef.current);
       }
-      autocorrect(el, namesRef.current);
-      autocapitalize(el, namesRef.current);
     }
 
     el.dataset.empty = String(!(el.innerText ?? '').trim());

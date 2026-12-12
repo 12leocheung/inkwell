@@ -903,6 +903,9 @@ button {
 }
 
 .status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 2px 0;
   border: 0;
   background: transparent;
@@ -913,6 +916,11 @@ button {
 
 .status-btn:hover {
   color: var(--text);
+}
+
+.status-btn.on {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .style-wrap {

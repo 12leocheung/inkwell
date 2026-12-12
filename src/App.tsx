@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, FileDown, FileText, Keyboard, Printer, Search } from 'lucide-react';
+import { Braces, Download, FileDown, FileText, Keyboard, Printer, Search } from 'lucide-react';
 import type { Doc, EditorState, Profile, Theme } from './lib/types';
 import { blankDoc, loadDocs, saveDocs, uid } from './lib/docs';
 import { loadProfile, resetProfile, saveProfile, setEnabled } from './lib/profile';
@@ -40,6 +40,7 @@ export default function App() {
   const [editorState, setEditorState] = useState<EditorState>(DEFAULT_STATE);
   const [stats, setStats] = useState({ words: 0, chars: 0 });
   const [zoom, setZoom] = useState(1);
+  const [codeMode, setCodeMode] = useState(() => localStorage.getItem('inkwell.code.v1') === '1');
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState(Date.now());
   const [modal, setModal] = useState<Modal>(null);
@@ -62,6 +63,10 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('inkwell.theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('inkwell.code.v1', codeMode ? '1' : '0');
+  }, [codeMode]);
 
   useEffect(() => {
     if (activeDoc?.title) document.title = `${activeDoc.title} — Inkwell`;
@@ -418,6 +423,7 @@ export default function App() {
           initialHtml={activeDoc?.html ?? ''}
           profile={profile}
           enabled={profile.enabled}
+          codeMode={codeMode}
           zoom={zoom}
           onSave={handleSave}
           onDirty={() => setSaving(true)}
@@ -452,6 +458,19 @@ export default function App() {
                 +
               </button>
             </span>
+            <button
+              type="button"
+              className={`status-btn${codeMode ? ' on' : ''}`}
+              aria-pressed={codeMode}
+              title={
+                codeMode
+                  ? 'Code mode is on: spelling, capitalisation and formatting are left alone'
+                  : 'Code mode is off: lines that look like code are already left alone'
+              }
+              onClick={() => setCodeMode((value) => !value)}
+            >
+              <Braces size={11} /> {codeMode ? 'Code on' : 'Code'}
+            </button>
             <div className="style-wrap" ref={styleRef}>
               <button
                 type="button"

@@ -1,4 +1,6 @@
 import type { ProperNouns } from './casing';
+import { blockOf } from './editorUtils';
+import { looksLikeCode } from './code';
 
 /**
  * Corrections applied the moment a word is finished, the way a word
@@ -636,6 +638,10 @@ export function autocorrect(root: HTMLElement, names: ProperNouns): boolean {
   if (!node || node.nodeType !== Node.TEXT_NODE || !root.contains(node)) return false;
   const parent = (node as Text).parentElement;
   if (!parent || parent.closest('code, pre, a[href^="http"]')) return false;
+
+  // Never touch a line of code.
+  const block = blockOf(parent, root);
+  if (block && looksLikeCode(block)) return false;
 
   const original = node.nodeValue ?? '';
   const offset = selection.anchorOffset;

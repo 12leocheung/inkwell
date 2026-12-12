@@ -1,4 +1,5 @@
-import { topBlocks } from './editorUtils';
+import { blockOf, topBlocks } from './editorUtils';
+import { isCodeWord, looksLikeCode } from './code';
 
 const STORAGE_KEY = 'inkwell.casing.v1';
 const MAX_NAMES = 240;
@@ -86,7 +87,8 @@ const NOT_NAMES = new Set([
 export function scanProperNounsIn(block: HTMLElement): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
-  if (block.querySelector('code, pre')) return found;
+  // Identifiers in code are not names, however capitalised they look.
+  if (looksLikeCode(block)) return found;
 
   const text = block.textContent ?? '';
   if (!text) return found;
@@ -171,6 +173,9 @@ function capitalizeWord(word: string, before: string, names: ProperNouns): strin
   if (word === 'i') return 'I';
   if (/^i['’](?:m|ve|ll|d)$/i.test(word)) return `I${word.slice(1)}`;
 
+  // "const x = 1" should not become "Const": this is a keyword, not a name.
+  if (isCodeWord(word)) return null;
+
   const known = names.get(word.toLowerCase());
   if (known) return known;
   if (PLACES.has(word)) return word[0].toUpperCase() + word.slice(1);
@@ -206,6 +211,9 @@ export function autocapitalize(root: HTMLElement, names: ProperNouns): boolean {
   const element = (node as Text).parentElement;
   if (!element || element.closest('code, pre')) return false;
 
+  const block = blockOf(element, root);
+  if (block && looksLikeCode(block)) return false;
+
   const original = node.nodeValue ?? '';
   if (!original) return false;
 
@@ -213,17 +221,10 @@ export function autocapitalize(root: HTMLElement, names: ProperNouns): boolean {
   let value = original;
   let shift = 0;
 
-  // The first letter of a sentence, corrected the moment it is typed.
-  const typedIndex = offset - 1;
-  if (typedIndex >= 0 && /[a-z]/.test(value[typedIndex]) && !/[A-Za-z'’]/.test(value[offset] ?? '')) {
-    const before = value.slice(0, typedIndex);
-    if (startsSentence(before) && !ABBREVIATION.test(before)) {
-      value =
-        value.slice(0, typedIndex) + value[typedIndex].toUpperCase() + value.slice(typedIndex + 1);
-    }
-  }
+  // Sentence starts, names and "I" once the word is complete, i.e. a space or
+  // punctuation lands. Waiting for the boundary is what lets a line that turns
+  // out to be code keep its lower-case first word.
 
-  // Names and "I" once the word is complete, i.e. a space or punctuation lands.
   const last = offset > 0 ? value[offset - 1] : '';
   if (last && BOUNDARY.test(last)) {
     const end = offset - 1;
