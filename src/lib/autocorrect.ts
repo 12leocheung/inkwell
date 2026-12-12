@@ -1,6 +1,10 @@
 import type { ProperNouns } from './casing';
 import { blockOf } from './editorUtils';
 import { looksLikeCode } from './code';
+import { autoFix } from './spelling';
+
+/** Prefixes that are part of a word, not a word of their own. */
+const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'prof', 'st', 'jr', 'sr', 'vs']);
 
 /**
  * Corrections applied the moment a word is finished, the way a word
@@ -568,7 +572,10 @@ const ITS_SIGNALS = new Set(
   `a an the not been being going gonna got have has had is was were just really very so too also
    always never still only probably actually time possible important hard easy ok okay fine good bad
    better best true false clear obvious worth called getting about like all no yes there here
-   my your his her our their not only the same`
+   my your his her our their not only the same
+   ready done over gone finished happening coming starting ending raining snowing cold hot warm late
+   early broken working mine yours ours theirs hers great amazing awful terrible weird funny correct
+   wrong fair safe impossible unclear yeah okay simple hard enough fine better worse`
     .split(/\s+/)
     .filter(Boolean),
 );
@@ -610,6 +617,14 @@ function correctWord(
   const fix = CORRECTIONS.get(lower);
   if (fix) {
     const adjusted = matchCase(word, fix);
+    return adjusted === word ? null : adjusted;
+  }
+
+  // Anything the table does not know goes to the dictionary.
+  if (ABBREVIATIONS.has(lower)) return null;
+  const spelled = autoFix(lower);
+  if (spelled) {
+    const adjusted = matchCase(word, spelled);
     return adjusted === word ? null : adjusted;
   }
 
