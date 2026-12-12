@@ -37,6 +37,12 @@ import {
   revealRange,
 } from '../lib/find';
 import { saveProfile } from '../lib/profile';
+import {
+  autocapitalize,
+  loadProperNouns,
+  saveProperNouns,
+  scanProperNouns,
+} from '../lib/casing';
 
 interface Ghost {
   text: string;
@@ -107,6 +113,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
   const freshRef = useRef(new WeakSet<Element>());
   const learnCacheRef = useRef(new WeakMap<Element, string>());
   const vocabRef = useRef<Vocabulary | null>(null);
+  const namesRef = useRef<Map<string, string>>(loadProperNouns());
   const analyzeTimer = useRef<number | undefined>(undefined);
   const saveTimer = useRef<number | undefined>(undefined);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -181,6 +188,20 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     }
 
     vocabRef.current = buildVocabulary(el.innerText);
+
+    const discovered = scanProperNouns(el);
+    if (discovered.length > 0) {
+      let added = false;
+      for (const name of discovered) {
+        if (namesRef.current.size >= 240) break;
+        const key = name.toLowerCase();
+        if (namesRef.current.has(key)) continue;
+        namesRef.current.set(key, name);
+        added = true;
+      }
+      if (added) saveProperNouns(namesRef.current);
+    }
+
     refreshGhost();
     el.dataset.empty = String(!(el.innerText ?? '').trim());
     updateStats();
@@ -291,10 +312,15 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     persist();
   };
 
-  const handleInput = () => {
+  const handleInput = (event: React.FormEvent<HTMLDivElement>) => {
     latest.current.onDirty();
     const el = rootRef.current;
-    if (el) el.dataset.empty = String(!(el.innerText ?? '').trim());
+    if (!el) return;
+
+    const native = event.nativeEvent as InputEvent;
+    if (!native.isComposing && native.data) autocapitalize(el, namesRef.current);
+
+    el.dataset.empty = String(!(el.innerText ?? '').trim());
     scheduleAnalyze(200);
     refreshGhost();
     notifyState();
