@@ -275,6 +275,39 @@ export function suggestSpelling(word: string, count = 4): string[] {
   return nearestWords(lower, 2, count).map((near) => near.word);
 }
 
+/** Below this rank a word is so uncommon that it is usually a typo. */
+const RARE = 12000;
+const ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
+
+/**
+ * "abut" is a real word, so the checks below never look at it — but almost
+ * nobody writing a paragraph means it. A very uncommon word with one letter
+ * missing from the middle, where exactly one far commoner word fills the gap,
+ * is a typo: abut → about, sate → state. Inserting at either end is excluded,
+ * because "bout" and "ware" really are used on their own.
+ */
+function repairRareWord(lower: string): string | null {
+  const own = baseRank(lower);
+  if (own < 0 || own <= RARE || lower.length > 10) return null;
+
+  const floor = own / 50;
+  let best: string | null = null;
+  let bestRank = Infinity;
+  let rivals = 0;
+  for (let i = 1; i < lower.length; i += 1) {
+    for (const letter of ALPHABET) {
+      const rank = baseRank(lower.slice(0, i) + letter + lower.slice(i));
+      if (rank < 0 || rank >= floor) continue;
+      if (rank < bestRank) {
+        bestRank = rank;
+        best = lower.slice(0, i) + letter + lower.slice(i);
+      }
+      rivals += 1;
+    }
+  }
+  return rivals === 1 ? best : null;
+}
+
 /**
  * The correction to apply on its own, or null when the evidence is thin. A
  * confident fix is either one edit away with a clear winner, or the only
@@ -283,7 +316,7 @@ export function suggestSpelling(word: string, count = 4): string[] {
 export function autoFix(word: string): string | null {
   const lower = word.toLowerCase();
   if (lower.length < 4 || !/^[a-z]+$/.test(lower)) return null;
-  if (isKnownWord(lower)) return null;
+  if (isKnownWord(lower)) return repairRareWord(lower);
 
   const near = nearestWords(lower, 2, 8);
   const best = near[0];
