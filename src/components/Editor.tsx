@@ -46,6 +46,7 @@ interface Ghost {
   fontSize: string;
   fontFamily: string;
   fontWeight: string;
+  fontStyle: string;
 }
 
 export interface FindResult {
@@ -246,14 +247,24 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     const computed = getComputedStyle(parent);
     const fontSize = parseFloat(computed.fontSize) || BASE_SIZE;
 
+    // A caret rect covers the text box, not the full line box. Give the ghost
+    // the line's own height and top so its baseline lands where typing does.
+    const caretHeight = rect.height || fontSize * 1.2;
+    const computedLineHeight = parseFloat(computed.lineHeight);
+    const lineHeight =
+      Number.isFinite(computedLineHeight) && computedLineHeight > 0
+        ? computedLineHeight
+        : fontSize * 1.7;
+
     setGhost({
       text: suggestion.slice(partial.length),
-      left: rect.right + 1,
-      top: rect.top + (rect.height - fontSize * 1.72) / 2,
-      height: rect.height || fontSize * 1.72,
+      left: rect.right,
+      top: rect.top - (lineHeight - caretHeight) / 2,
+      height: lineHeight,
       fontSize: computed.fontSize,
       fontFamily: computed.fontFamily,
       fontWeight: computed.fontWeight,
+      fontStyle: computed.fontStyle,
     });
   };
 
@@ -627,6 +638,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
                 fontSize: ghost.fontSize,
                 fontFamily: ghost.fontFamily,
                 fontWeight: ghost.fontWeight,
+                fontStyle: ghost.fontStyle,
               }}
             >
               {ghost.text}
